@@ -1,25 +1,32 @@
 ---
-name: sol-meme-fee
-description: "Đánh giá snapshot meme coin Solana theo tiêu chí Fee, Volume và thanh khoản. Dùng khi lọc coin, check V/MC hoặc phân tích phase tích lũy/đi ngang."
-type: workflow
-lifecycle: active
+name: chuan-solana-scoring
+version: 1.2.0
+description: Score and backtest Solana meme coin snapshots using fee and volume criteria. No live price tracking or trading.
 ---
 
-# Sol Meme Fee — workflow đánh giá snapshot
+# Chuan Solana Scoring
 
-Dùng scorer offline để áp dụng thống nhất các ngưỡng trong `fee.json`. Đây là bộ lọc heuristic, không phải khuyến nghị giao dịch.
+A deterministic, read-only heuristic tool for Solana meme coin risk/quality screening. It evaluates point-in-time metrics using `fee.json`, and can summarize forward-return backtests from CSV. **It does not fetch live data, provide financial advice, or execute trades.**
 
-## Cách dùng
-1. Thu thập snapshot có timestamp và nguồn: `age_hours`, `market_cap_usd`, `volume_24h_usd`, `liquidity_usd`, `fee_24h_usd`, `cr10_pct`, `holder_growth_24h_pct`, `price_action`.
-2. Đồng bộ cửa sổ 24h, quote currency và phạm vi pool giữa volume, liquidity, fee. Đừng coi fee tier danh nghĩa là fee/volume thực tế.
-3. Chạy `python scripts/evaluate_token.py --input token.json` (JSON fields được mô tả trong README); dùng `--config` nếu config không nằm ở root.
-4. Đọc `status`, `score`, `components`, `missing_fields`, `reject_reasons`, `warnings`. `incomplete` không phải pass; không tự điền giá trị thiếu.
-5. Nếu dùng để đánh giá ngưỡng, tạo CSV có feature tại snapshot và forward return tách biệt, rồi chạy `python -m chuan.backtest --input snapshots.csv`. Đưa token rugged/delisted vào dữ liệu và dùng đánh giá walk-forward ngoài mẫu.
+## Scoring a token
+Call the local `chuan-evaluate` CLI with one JSON snapshot. Required fields:
+- `age_hours`
+- `market_cap_usd`
+- `volume_24h_usd`
+- `liquidity_usd`
+- `fee_24h_usd`
+- `cr10_pct`
+- `holder_growth_24h_pct`
+- `price_action` (`consolidation`, `higher_low`, `sideways`, `weak`, or `breakdown`)
 
-## Ý nghĩa trạng thái
-- `reject`: vi phạm ít nhất một hard filter; điểm số không thể override.
-- `incomplete`: thiếu input cần thiết hoặc price_action không nhận diện được.
-- `pass`: không vi phạm hard filter và đạt ngưỡng 70/100.
-- `warn`: 60–69.99; `fail`: dưới 60.
+Optional field: `pool_fee_tier_pct` (nominal fee percentage, warning-only comparison). Percentage inputs use percentage units, not fractions. Ratios are calculated from raw USD metrics. Use same pool scope and 24-hour window for fee, volume and liquidity. For CR10, exclude known LP/pool, burn, treasury and exchange wallets where possible. Missing input means incomplete, never zero.
 
-Scoring chi tiết và các vùng biên được cấu hình trong `fee.json`. Backtest hiện là thống kê mô tả, không tự động tối ưu threshold hoặc fetch dữ liệu. Tham khảo README về giới hạn, chất lượng dữ liệu và risk controls.
+## Hard screens and results
+Thresholds are in `fee.json`. Hard rejects include token age <48 hours, market cap outside $50k–$5m, liquidity < $20k, liquidity/MC <5%, V/MC <2% or >80%, fee/volume <0.15% or >1.5%, and volume/liquidity >5x. A reject cannot be rescued by a high score. Other results are `pass` (>=70), `warn` (60–69.99), `fail` (<60), or `incomplete`. Inspect component points, `warnings`, and `missing_fields`; these are heuristics, not validated predictive signals.
+
+## Backtesting
+Use `chuan-backtest` with historical CSV snapshots and a forward-return column. Never include future return in input features. Include failed, rugged, or delisted tokens to avoid survivorship bias. Results are descriptive, not proof of future edge; validate with time-separated walk-forward tests and realistic fees/slippage.
+
+## Read-only scan
+
+Run `chuan-scan --limit 60` to discover and rank Solana token candidates from the public DexScreener feeds. The result is a partial market screen only; inspect status, coverage, warnings and missing fields before using a lead. It does not trade. See README for field definitions and risk boundaries.

@@ -39,9 +39,9 @@ def test_rejects_underage_token():
     assert result["reject_reasons"]
 
 
-@pytest.mark.parametrize("vmc,expected", [(1.99, "reject"), (2, "fail"), (4.99, "fail"), (5, "pass"), (30, "pass"), (50, "fail"), (80, "fail"), (80.01, "reject")])
+@pytest.mark.parametrize("vmc,expected", [(1.99, "reject"), (2, "warn"), (4.99, "warn"), (5, "pass"), (30, "pass"), (50, "fail"), (80, "reject"), (80.01, "reject")])
 def test_vmc_boundaries(vmc, expected):
-    result = evaluate_token(strong_token(volume_24h_usd=800_000 * vmc / 100), CONFIG)
+    result = evaluate_token(strong_token(volume_24h_usd=800_000 * vmc / 100, fee_24h_usd=800_000 * vmc / 100 * 0.55 / 100), CONFIG)
     assert result["status"] == expected
 
 
