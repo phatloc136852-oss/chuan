@@ -127,7 +127,10 @@ def evaluate_token(metrics: Mapping[str, Any], config: Mapping[str, Any] | None 
     if vmc is not None and (vmc < hard["volume_to_mc_min_pct"] or vmc > hard["volume_to_mc_max_pct"]):
         rejects.append("Volume/MC is outside hard-filter limits")
     fee_ratio = ratios["fee_to_volume_pct"]
-    if fee_ratio is not None and (fee_ratio < hard["fee_to_volume_min_pct"] or fee_ratio > hard["fee_to_volume_max_pct"]):
+    if fee_ratio is not None and (
+        fee_ratio < cfg["criteria"]["fee_and_volume"]["fee_to_volume_24h"]["reject_if_below_percent"]
+        or fee_ratio > cfg["criteria"]["fee_and_volume"]["reject_if_above_percent"]
+    ):
         rejects.append("Fee/volume is outside hard-filter limits")
     vl = ratios["volume_to_liquidity"]
     if vl is not None and vl > hard["volume_to_liquidity_max"]:

@@ -64,3 +64,18 @@ Báo cáo có cohort pass/non-pass, hit rate theo ngưỡng forward return (+20%
 Ngưỡng là heuristic, chưa được chứng minh tạo lợi nhuận. Fee/volume quan sát được không nhất thiết bằng fee tier danh nghĩa, nên khác biệt chỉ cảnh báo. Scorer hiện không chấm độ ổn định fee ba ngày vì cần chuỗi dữ liệu lịch sử. Kiểm tra thêm quyền mint/freeze, thanh khoản có thể rút, phân phối ví và rủi ro hợp đồng trước mọi quyết định; đây không phải lời khuyên tài chính.
 
 Tham khảo cấu trúc/ý tưởng tổ chức analytics (không sao chép code hay ngưỡng): [0xdariel/solana-token-scanner](https://github.com/0xdariel/solana-token-scanner) cho tách module và heuristic có caveat; [Purfecto/Solana-Token-Mapper](https://github.com/Purfecto/Solana-Token-Mapper) cho phân tích holder/flow và giới hạn rate/API. Bộ repo tham khảo không phải nguồn xác nhận các ngưỡng này.
+
+## Read-only discovery and ranking scanner
+
+The `chuan-scan` command is an optional live discovery layer (Python standard library only). It collects Solana candidates from DexScreener's latest token-profile and latest/top boost feeds, fetches current pair snapshots in batches, chooses the single deepest-liquidity pool per token (to avoid summing possibly overlapping pool volumes), then ranks a transparent market-activity screen:
+
+```bash
+chuan-scan --limit 60
+chuan-scan --limit 60 --json scan.json
+```
+
+`screen_score` is **not** Chuan's full 0–100 score, not a probability, and not a buy signal. It uses the available discovery-feed snapshot to rank 24h volume/market cap, liquidity/market cap, volume/liquidity, buy/sell transaction count balance, 24h price change, and selected-pair age. Where inputs are unavailable, the partial screen points are normalized over observed components and the result is labelled `incomplete`; the available coverage and exact missing fields are returned. It applies the configured hard limits for selected-pair age, market-cap/FDV, liquidity, liquidity/market cap, volume/market cap, and volume/liquidity; rejected candidates remain visible with reasons for audit.
+
+This feed does **not** provide the inputs required for the full Chuan rubric: pool-attributed 24h fees, normalized top-10 holder concentration, holder growth, and verified chart structure. A `screen_only` status means all six market-screen fields were present and no configured hard rejection triggered; it is not a pass from Chuan’s full score. `incomplete` means the market screen itself lacked one or more fields; `reject` means a configured hard screen triggered. Every scanner row sets `full_chuan_status` to `incomplete`, because the full rubric inputs are absent. None is an investment recommendation. `FDV` may be used as an explicitly labelled market-cap proxy. Pair creation time is only a proxy for token age. Boosted placement is not a quality signal and contributes no score; it only raises a warning. Public feed coverage is not exhaustive and can change between scans.
+
+The scanner is read-only: it uses GET requests only; it contains no wallet connection, signer, transaction construction/submission, or trade execution. It emits JSON to stdout or a local file; alert scheduling and message delivery are intentionally not part of this first version. A scan run samples the provider live; returned market values can change rapidly. The initial implementation therefore prioritizes safe discovery, explicit hard-filter reasons, and a reviewable JSON ranking over automated entry/exit alerts. Data provider: [DEX Screener API Reference](https://docs.dexscreener.com/api/reference).
